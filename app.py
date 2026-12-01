@@ -3,7 +3,7 @@ import pandas as pd
 from io import BytesIO
 from datetime import date
 
-st.set_page_config(page_title="FormuVeda India | In-silico", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="FormuVeda India v2.0 | Ingredient Intelligence Engine", page_icon="🧪", layout="wide")
 
 st.markdown("""
 <style>
@@ -87,18 +87,150 @@ def make_audit(df, product_type, batch_g, target_ph):
     findings.append(("INFO", "In-silico assessment only.", "No stability, microbial, safety, efficacy, packaging compatibility or shelf-life claim is established by this report."))
     return findings
 
-st.markdown('<div class="hero"><h1>🧪 FormuLab India</h1><p>In-silico formulation design and scientific screening for Indian beauty innovators</p></div>', unsafe_allow_html=True)
-st.caption("Prototype v0.3 • Benefit-led ingredient recommender • Base-first formulation builder")
+
+ACTIVE_RULES = {
+    "Niacinamide": {"benefits":["Brightening","Barrier repair","Anti-ageing","Acne control"],"level":3.0,"range":"2–5%","phase":"Water / cool-down","function":"Skin-conditioning; supports more even-looking tone and barrier function","ph":(5.0,7.0),"solubility":"Water soluble","why":"A versatile option for uneven-looking tone, barrier support and oily/acne-prone skin appearance.","notes":"Dissolve in water or add in cool-down according to supplier instructions. Keep final pH within supplier-supported range; do not combine blindly with strongly acidic systems."},
+    "Panthenol": {"benefits":["Hydration","Barrier repair","Soothing"],"level":1.0,"range":"0.5–2%","phase":"Water / cool-down","function":"Humectant and skin-conditioning active","ph":(4.0,7.0),"solubility":"Water soluble","why":"Useful for hydration, comfort and barrier-support positioning.","notes":"Confirm whether the supplied material is powder or a diluted solution; adjust the formula for its active content and carrier."},
+    "Sodium Hyaluronate": {"benefits":["Hydration","Anti-ageing","Soothing"],"level":0.1,"range":"0.05–0.3%","phase":"Cool-down","function":"Film-forming humectant","ph":(4.0,7.0),"solubility":"Water dispersible","why":"Provides surface hydration and a temporary plumping/film-forming effect; molecular weight changes sensory and performance.","notes":"Pre-disperse and hydrate using the supplier's method. Different molecular weights and grades are not interchangeable."},
+    "Glycerin": {"benefits":["Hydration","Barrier repair"],"level":2.0,"range":"Typically 2–5% total formula","phase":"Water","function":"Humectant","ph":(3.0,8.0),"solubility":"Water soluble","why":"A core water-binding humectant. The base already contains glycerin; this selection adds to the existing amount.","notes":"Watch total glycerin from all sources, tack and sensory feel. Check the final combined percentage."},
+    "Propanediol": {"benefits":["Hydration"],"level":2.0,"range":"1–5%","phase":"Water","function":"Humectant / solvent","ph":(3.0,8.0),"solubility":"Water soluble","why":"Supports humectancy and can help dissolve some water-compatible materials; not itself a treatment for acne.","notes":"Check supplier grade, total solvent load and compatibility with the selected actives and preservative."},
+    "Betaine": {"benefits":["Hydration","Soothing","Barrier repair"],"level":2.0,"range":"1–5%","phase":"Water","function":"Osmolyte / humectant","ph":(4.0,7.0),"solubility":"Water soluble","why":"A water-phase humectant option for hydration and skin comfort.","notes":"Confirm grade and supplier use guidance; assess tack and viscosity in the complete formula."},
+    "Allantoin": {"benefits":["Soothing","Barrier repair"],"level":0.2,"range":"0.1–0.5%","phase":"Water / heated phase as supplier directs","function":"Skin protectant / soothing skin-conditioning ingredient","ph":(4.0,7.0),"solubility":"Limited water solubility","why":"Commonly used in soothing and skin-comfort products.","notes":"Solubility is limited and depends on temperature and grade. Avoid assuming it will dissolve at room temperature; check crystallisation risk and supplier process."},
+    "Oat Extract (supplier-defined)": {"benefits":["Soothing","Barrier repair"],"level":1.0,"range":"Supplier-specific; illustrative 0.5–2%","phase":"Cool-down","function":"Soothing skin-conditioning extract","ph":(4.0,7.0),"solubility":"Depends on extract carrier","why":"Can support soothing product positioning; extract composition varies substantially by supplier.","notes":"Use the supplier's exact INCI, solvent carrier, recommended dose and microbiological specification. This is not interchangeable with colloidal oatmeal."},
+    "Squalane": {"benefits":["Hydration","Barrier repair","Soothing"],"level":2.0,"range":"1–5%","phase":"Oil","function":"Emollient","ph":None,"solubility":"Oil soluble","why":"Adds emolliency and helps reduce the dry feel associated with moisture loss.","notes":"Requires a suitable emulsion system in water-based products. The cream/lotion base already contains squalane; selection adds to it."},
+    "Ceramide Complex (supplier blend)": {"benefits":["Barrier repair","Hydration","Anti-ageing"],"level":2.0,"range":"Supplier-specific; illustrative 1–3%","phase":"Supplier-defined (often oil/interface or cool-down blend)","function":"Barrier-lipid blend","ph":(4.5,7.0),"solubility":"Depends on supplied complex","why":"A supplier-formulated ceramide blend can support barrier-focused moisturiser concepts.","notes":"Use the complete supplier blend as supplied; do not treat this as pure ceramide. Follow its phase, temperature, dosage and emulsifier instructions."},
+    "Tocopherol": {"benefits":["Anti-ageing","Barrier repair"],"level":0.2,"range":"0.05–0.5%","phase":"Oil","function":"Oil-phase antioxidant","ph":None,"solubility":"Oil soluble","why":"Helps protect the oil phase against oxidation; it is not a stand-alone skin anti-ageing treatment or preservative.","notes":"Oil-phase antioxidant; does not replace a broad-spectrum preservative. Needs a suitable oil phase or delivery system."},
+    "Retinol (raw material)": {"benefits":["Anti-ageing"],"level":0.1,"range":"Supplier- and jurisdiction-specific; prototype screening only","phase":"Oil / supplier-defined encapsulated system","function":"Retinoid active","ph":None,"solubility":"Oil soluble; sensitive to light, oxygen and heat","why":"A recognised retinoid option for appearance of fine lines and uneven texture, but technically demanding.","notes":"HIGH CAUTION: use only a documented cosmetic-grade material with exact active assay, stabilisation/encapsulation and supplier instructions. Check current Indian and target-market restrictions, warnings and labelling. Protect from light/oxygen; do not use this generic level as a manufacturing recommendation."},
+    "Peptide Complex (supplier blend)": {"benefits":["Anti-ageing","Barrier repair"],"level":2.0,"range":"Supplier-specific; use supplier recommended level","phase":"Usually cool-down; supplier-defined","function":"Peptide skin-conditioning blend","ph":(4.0,7.0),"solubility":"Depends on supplied blend","why":"Can be selected for a firming/line-care concept; evidence and performance are peptide- and supplier-specific.","notes":"Use the complete supplier blend and its recommended dose, pH, temperature and compatibility data. Do not infer the dose of pure peptide from a commercial blend percentage."},
+    "Alpha-Arbutin": {"benefits":["Brightening"],"level":1.0,"range":"Supplier- and jurisdiction-specific; illustrative 0.5–2%","phase":"Water / cool-down","function":"Tone-evening active","ph":(4.5,6.5),"solubility":"Water soluble","why":"A targeted option for uneven-looking pigmentation and tone-evening formulations.","notes":"Confirm identity, purity, supplier pH/temperature guidance and current market-specific restrictions before use. Avoid unsupported skin-lightening or medical claims."},
+    "3-O-Ethyl Ascorbic Acid": {"benefits":["Brightening","Anti-ageing"],"level":1.0,"range":"Supplier-specific; illustrative 0.5–3%","phase":"Water / cool-down per supplier","function":"Vitamin C derivative / antioxidant skin-conditioning active","ph":(4.0,6.0),"solubility":"Water compatible; verify grade","why":"A vitamin C derivative option for antioxidant and brightening product concepts.","notes":"Vitamin C derivatives differ in solubility and stability. Follow exact supplier pH, solvent, temperature and packaging recommendations."},
+    "Licorice Extract (supplier-defined)": {"benefits":["Brightening","Soothing"],"level":0.5,"range":"Supplier-specific; illustrative 0.2–1%","phase":"Cool-down","function":"Botanical skin-conditioning extract","ph":(4.0,7.0),"solubility":"Depends on extract carrier","why":"A botanical option often used in tone-evening and soothing concepts; composition varies by extract.","notes":"Require exact INCI, marker compound/standardisation, carrier, preservative and supplier use level. Do not assume all licorice extracts are equivalent."},
+    "Zinc PCA": {"benefits":["Acne control"],"level":0.3,"range":"Supplier-specific; illustrative 0.1–1%","phase":"Water / cool-down","function":"Zinc salt skin-conditioning ingredient","ph":(4.5,7.0),"solubility":"Water soluble; electrolyte effects possible","why":"A supportive option for oily-skin and blemish-prone product concepts; not a substitute for a proven acne medicine.","notes":"Check salt/electrolyte effects on carbomer and other polymers, supplier pH range and local rules. Avoid claiming it treats acne without substantiation."},
+    "Salicylic Acid": {"benefits":["Acne control"],"level":0.5,"range":"Regulatory and product-category specific; do not use default as legal limit","phase":"Solvent system / supplier-defined","function":"Beta-hydroxy acid exfoliant","ph":(3.0,4.5),"solubility":"Poorly water soluble; needs validated solvent/pH design","why":"A recognised exfoliating ingredient for some blemish-prone/rinse-off or leave-on concepts, but requires careful product-category review.","notes":"HIGH CAUTION: check current Indian BIS/Cosmetics Rules and target-market limits, product type, warnings and claims. Solubility and pH are critical; do not add directly to a water gel. Confirm the exact permitted use with a regulatory specialist."},
+    "Bisabolol": {"benefits":["Soothing"],"level":0.2,"range":"0.1–0.5%","phase":"Oil / supplier-defined","function":"Soothing skin-conditioning ingredient","ph":None,"solubility":"Oil soluble","why":"An oil-soluble soothing ingredient for creams and emulsions.","notes":"Needs a compatible oil phase or solubilisation system; verify natural/synthetic grade, purity and supplier guidance."},
+}
+
+st.markdown('<div class="hero"><h1>🧪 FormuVeda India</h1><p>Ingredient intelligence, explainable recommendations and in-silico formulation design for Indian beauty innovators</p></div>', unsafe_allow_html=True)
+st.caption("Version 2.0 • Ingredient Intelligence Engine • Explainable, rule-based formulation decision support")
 
 with st.sidebar:
     st.header("Workspace")
-    page = st.radio("Go to", ["Formulation Studio", "Formula Auditor", "Ingredient Library", "Perfume Studio", "India Regulatory Desk", "About & Limitations"])
+    page = st.radio("Go to", ["Ingredient Intelligence Engine", "Formulation Studio", "Formula Auditor", "Ingredient Library", "Perfume Studio", "India Regulatory Desk", "About & Limitations"])
     st.divider()
-    st.caption("Prototype notice")
+    st.caption("Scientific decision-support prototype")
     st.caption("Decision-support only. Not a safety assessor, regulatory approval, laboratory test or manufacturing instruction.")
 
 
-if page == "Formulation Studio":
+if page == "Ingredient Intelligence Engine":
+    st.subheader("Ingredient Intelligence Engine")
+    st.write("Start with the cosmetic benefit and product format. The engine ranks candidate ingredients using transparent, preliminary rules and explains the reasons and cautions.")
+    st.info("Recommendations are formulation starting points only. They are not proof of efficacy, safety, legal permission, stability or compatibility. Supplier documentation and laboratory testing remain essential.")
+
+    left, right = st.columns(2)
+    with left:
+        engine_product = st.selectbox("Product format", ["Serum", "Gel", "Cream", "Lotion"], key="engine_product")
+        engine_ph = st.number_input("Target pH", min_value=0.0, max_value=14.0, value=5.5, step=0.1, key="engine_ph")
+    with right:
+        engine_benefits = st.multiselect("Desired cosmetic benefits",
+            ["Anti-ageing", "Brightening", "Hydration", "Acne control", "Barrier repair", "Soothing"],
+            default=["Anti-ageing", "Hydration"], key="engine_benefits")
+        engine_focus = st.selectbox("Recommendation emphasis",
+            ["Balanced shortlist", "Prefer water-compatible ingredients", "Prefer simple formulations"], key="engine_focus")
+
+    if not engine_benefits:
+        st.warning("Select at least one benefit to generate an ingredient shortlist.")
+    else:
+        matched = [(n, r) for n, r in ACTIVE_RULES.items()
+                   if any(b in r["benefits"] for b in engine_benefits)]
+
+        def candidate_assessment(name, rule):
+            score = 0
+            reasons = []
+            cautions = []
+            matched_benefits = [b for b in engine_benefits if b in rule["benefits"]]
+            score += 3 * len(matched_benefits)
+            reasons.append("Matches: " + ", ".join(matched_benefits))
+            ph_range = rule.get("ph")
+            if ph_range:
+                if ph_range[0] <= engine_ph <= ph_range[1]:
+                    score += 2
+                    reasons.append(f"Target pH {engine_ph:.1f} is within the provisional ingredient window ({ph_range[0]:.1f}–{ph_range[1]:.1f})")
+                else:
+                    score -= 3
+                    cautions.append(f"Target pH {engine_ph:.1f} is outside the provisional window ({ph_range[0]:.1f}–{ph_range[1]:.1f})")
+            else:
+                cautions.append("No generic pH window is encoded; check exact supplier documentation")
+            sol = rule.get("solubility", "").lower()
+            phase = rule.get("phase", "").lower()
+            if engine_product in ("Gel", "Serum") and ("oil soluble" in sol or phase == "oil"):
+                score -= 4
+                cautions.append("Oil-phase ingredient in a primarily water-based format; a validated delivery/solubilisation system is needed")
+            elif engine_product in ("Cream", "Lotion") and ("oil" in phase or "oil soluble" in sol):
+                score += 1
+                reasons.append("Oil-phase placement is plausible for an emulsion format, subject to the actual base system")
+            if "supplier-defined" in name.lower() or "supplier blend" in name.lower():
+                score -= 1
+                cautions.append("Exact commercial blend, carrier, active content and supplier process data are required")
+            if name == "Retinol (raw material)":
+                score -= 2
+                cautions.append("Specialist stabilised retinoid system and market-specific regulatory review required")
+            if name == "Salicylic Acid":
+                score -= 2
+                cautions.append("Solvent, pH, product-category and regulatory design require specialist review")
+            if engine_focus == "Prefer water-compatible ingredients":
+                if "water soluble" in sol or "water dispersible" in sol:
+                    score += 2
+                elif "oil soluble" in sol:
+                    score -= 2
+            if engine_focus == "Prefer simple formulations" and cautions:
+                score -= 1
+            if cautions:
+                status = "Review required"
+            else:
+                status = "Better initial fit"
+            return score, status, "; ".join(reasons), cautions
+
+        assessed = []
+        for name, rule in matched:
+            score, status, reason, cautions = candidate_assessment(name, rule)
+            assessed.append((score, name, rule, status, reason, cautions))
+        assessed.sort(key=lambda x: (-x[0], x[1]))
+
+        st.markdown("### Recommended ingredient shortlist")
+        st.caption("Ranking is a transparent heuristic based on benefit match, encoded pH window and broad phase/solubility flags. It is not an AI prediction or validated compatibility score.")
+        best = [x for x in assessed if x[3] == "Better initial fit"]
+        review = [x for x in assessed if x[3] != "Better initial fit"]
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Candidates found", len(assessed))
+        c2.metric("Better initial fits", len(best))
+        c3.metric("Need review", len(review))
+
+        for score, name, rule, status, reason, cautions in assessed:
+            with st.container(border=True):
+                h1, h2 = st.columns([4, 1])
+                h1.markdown(f"**{name}**")
+                h2.metric("Rule score", score)
+                st.write(rule["why"])
+                st.caption(f"Benefit match: {reason}")
+                st.write(f"**Screening level:** {rule['range']}  ·  **Phase:** {rule['phase']}  ·  **Solubility:** {rule['solubility']}")
+                if cautions:
+                    for caution in cautions:
+                        st.warning(caution)
+                else:
+                    st.success("No caution was triggered by the limited rules currently encoded. This does not establish safety or compatibility.")
+                with st.expander("Ingredient-specific formulation notes"):
+                    st.write(rule["notes"])
+                    st.caption(f"Function: {rule['function']}")
+        st.markdown("### What the engine has not verified")
+        st.write("Exact INCI identity, supplier grade, assay, carrier composition, regulatory maximums, full-formula interactions, preservative efficacy, stability, skin safety and clinical performance must be checked separately.")
+        st.download_button("Download ingredient shortlist CSV",
+            pd.DataFrame([{"Ingredient":n, "Benefits":", ".join(r["benefits"]), "Why recommended":r["why"],
+                           "Screening level":r["range"], "Phase":r["phase"], "Solubility":r["solubility"],
+                           "Rule status":status, "Rule reasons":reason, "Cautions":"; ".join(cautions)}
+                          for score,n,r,status,reason,cautions in assessed]).to_csv(index=False).encode("utf-8"),
+            "formuveda_india_ingredient_shortlist.csv", "text/csv")
+
+elif page == "Formulation Studio":
     st.subheader("Formulation Studio")
     st.write("Build a starting base first, then add benefit-led actives. Water is recalculated q.s. to 100%.")
     PRODUCT_BASES = {
@@ -164,27 +296,7 @@ if page == "Formulation Studio":
     # Benefit-led ingredient recommendation catalogue. Ranges are illustrative
     # screening ranges for common cosmetic raw materials, not legal limits or
     # universal supplier directions. Verify each exact grade and blend.
-    ACTIVE_RULES = {
-        "Niacinamide": {"benefits":["Brightening","Barrier repair","Anti-ageing","Acne control"],"level":3.0,"range":"2–5%","phase":"Water / cool-down","function":"Skin-conditioning; supports more even-looking tone and barrier function","ph":(5.0,7.0),"solubility":"Water soluble","why":"A versatile option for uneven-looking tone, barrier support and oily/acne-prone skin appearance.","notes":"Dissolve in water or add in cool-down according to supplier instructions. Keep final pH within supplier-supported range; do not combine blindly with strongly acidic systems."},
-        "Panthenol": {"benefits":["Hydration","Barrier repair","Soothing"],"level":1.0,"range":"0.5–2%","phase":"Water / cool-down","function":"Humectant and skin-conditioning active","ph":(4.0,7.0),"solubility":"Water soluble","why":"Useful for hydration, comfort and barrier-support positioning.","notes":"Confirm whether the supplied material is powder or a diluted solution; adjust the formula for its active content and carrier."},
-        "Sodium Hyaluronate": {"benefits":["Hydration","Anti-ageing","Soothing"],"level":0.1,"range":"0.05–0.3%","phase":"Cool-down","function":"Film-forming humectant","ph":(4.0,7.0),"solubility":"Water dispersible","why":"Provides surface hydration and a temporary plumping/film-forming effect; molecular weight changes sensory and performance.","notes":"Pre-disperse and hydrate using the supplier's method. Different molecular weights and grades are not interchangeable."},
-        "Glycerin": {"benefits":["Hydration","Barrier repair"],"level":2.0,"range":"Typically 2–5% total formula","phase":"Water","function":"Humectant","ph":(3.0,8.0),"solubility":"Water soluble","why":"A core water-binding humectant. The base already contains glycerin; this selection adds to the existing amount.","notes":"Watch total glycerin from all sources, tack and sensory feel. Check the final combined percentage."},
-        "Propanediol": {"benefits":["Hydration"],"level":2.0,"range":"1–5%","phase":"Water","function":"Humectant / solvent","ph":(3.0,8.0),"solubility":"Water soluble","why":"Supports humectancy and can help dissolve some water-compatible materials; not itself a treatment for acne.","notes":"Check supplier grade, total solvent load and compatibility with the selected actives and preservative."},
-        "Betaine": {"benefits":["Hydration","Soothing","Barrier repair"],"level":2.0,"range":"1–5%","phase":"Water","function":"Osmolyte / humectant","ph":(4.0,7.0),"solubility":"Water soluble","why":"A water-phase humectant option for hydration and skin comfort.","notes":"Confirm grade and supplier use guidance; assess tack and viscosity in the complete formula."},
-        "Allantoin": {"benefits":["Soothing","Barrier repair"],"level":0.2,"range":"0.1–0.5%","phase":"Water / heated phase as supplier directs","function":"Skin protectant / soothing skin-conditioning ingredient","ph":(4.0,7.0),"solubility":"Limited water solubility","why":"Commonly used in soothing and skin-comfort products.","notes":"Solubility is limited and depends on temperature and grade. Avoid assuming it will dissolve at room temperature; check crystallisation risk and supplier process."},
-        "Oat Extract (supplier-defined)": {"benefits":["Soothing","Barrier repair"],"level":1.0,"range":"Supplier-specific; illustrative 0.5–2%","phase":"Cool-down","function":"Soothing skin-conditioning extract","ph":(4.0,7.0),"solubility":"Depends on extract carrier","why":"Can support soothing product positioning; extract composition varies substantially by supplier.","notes":"Use the supplier's exact INCI, solvent carrier, recommended dose and microbiological specification. This is not interchangeable with colloidal oatmeal."},
-        "Squalane": {"benefits":["Hydration","Barrier repair","Soothing"],"level":2.0,"range":"1–5%","phase":"Oil","function":"Emollient","ph":None,"solubility":"Oil soluble","why":"Adds emolliency and helps reduce the dry feel associated with moisture loss.","notes":"Requires a suitable emulsion system in water-based products. The cream/lotion base already contains squalane; selection adds to it."},
-        "Ceramide Complex (supplier blend)": {"benefits":["Barrier repair","Hydration","Anti-ageing"],"level":2.0,"range":"Supplier-specific; illustrative 1–3%","phase":"Supplier-defined (often oil/interface or cool-down blend)","function":"Barrier-lipid blend","ph":(4.5,7.0),"solubility":"Depends on supplied complex","why":"A supplier-formulated ceramide blend can support barrier-focused moisturiser concepts.","notes":"Use the complete supplier blend as supplied; do not treat this as pure ceramide. Follow its phase, temperature, dosage and emulsifier instructions."},
-        "Tocopherol": {"benefits":["Anti-ageing","Barrier repair"],"level":0.2,"range":"0.05–0.5%","phase":"Oil","function":"Oil-phase antioxidant","ph":None,"solubility":"Oil soluble","why":"Helps protect the oil phase against oxidation; it is not a stand-alone skin anti-ageing treatment or preservative.","notes":"Oil-phase antioxidant; does not replace a broad-spectrum preservative. Needs a suitable oil phase or delivery system."},
-        "Retinol (raw material)": {"benefits":["Anti-ageing"],"level":0.1,"range":"Supplier- and jurisdiction-specific; prototype screening only","phase":"Oil / supplier-defined encapsulated system","function":"Retinoid active","ph":None,"solubility":"Oil soluble; sensitive to light, oxygen and heat","why":"A recognised retinoid option for appearance of fine lines and uneven texture, but technically demanding.","notes":"HIGH CAUTION: use only a documented cosmetic-grade material with exact active assay, stabilisation/encapsulation and supplier instructions. Check current Indian and target-market restrictions, warnings and labelling. Protect from light/oxygen; do not use this generic level as a manufacturing recommendation."},
-        "Peptide Complex (supplier blend)": {"benefits":["Anti-ageing","Barrier repair"],"level":2.0,"range":"Supplier-specific; use supplier recommended level","phase":"Usually cool-down; supplier-defined","function":"Peptide skin-conditioning blend","ph":(4.0,7.0),"solubility":"Depends on supplied blend","why":"Can be selected for a firming/line-care concept; evidence and performance are peptide- and supplier-specific.","notes":"Use the complete supplier blend and its recommended dose, pH, temperature and compatibility data. Do not infer the dose of pure peptide from a commercial blend percentage."},
-        "Alpha-Arbutin": {"benefits":["Brightening"],"level":1.0,"range":"Supplier- and jurisdiction-specific; illustrative 0.5–2%","phase":"Water / cool-down","function":"Tone-evening active","ph":(4.5,6.5),"solubility":"Water soluble","why":"A targeted option for uneven-looking pigmentation and tone-evening formulations.","notes":"Confirm identity, purity, supplier pH/temperature guidance and current market-specific restrictions before use. Avoid unsupported skin-lightening or medical claims."},
-        "3-O-Ethyl Ascorbic Acid": {"benefits":["Brightening","Anti-ageing"],"level":1.0,"range":"Supplier-specific; illustrative 0.5–3%","phase":"Water / cool-down per supplier","function":"Vitamin C derivative / antioxidant skin-conditioning active","ph":(4.0,6.0),"solubility":"Water compatible; verify grade","why":"A vitamin C derivative option for antioxidant and brightening product concepts.","notes":"Vitamin C derivatives differ in solubility and stability. Follow exact supplier pH, solvent, temperature and packaging recommendations."},
-        "Licorice Extract (supplier-defined)": {"benefits":["Brightening","Soothing"],"level":0.5,"range":"Supplier-specific; illustrative 0.2–1%","phase":"Cool-down","function":"Botanical skin-conditioning extract","ph":(4.0,7.0),"solubility":"Depends on extract carrier","why":"A botanical option often used in tone-evening and soothing concepts; composition varies by extract.","notes":"Require exact INCI, marker compound/standardisation, carrier, preservative and supplier use level. Do not assume all licorice extracts are equivalent."},
-        "Zinc PCA": {"benefits":["Acne control"],"level":0.3,"range":"Supplier-specific; illustrative 0.1–1%","phase":"Water / cool-down","function":"Zinc salt skin-conditioning ingredient","ph":(4.5,7.0),"solubility":"Water soluble; electrolyte effects possible","why":"A supportive option for oily-skin and blemish-prone product concepts; not a substitute for a proven acne medicine.","notes":"Check salt/electrolyte effects on carbomer and other polymers, supplier pH range and local rules. Avoid claiming it treats acne without substantiation."},
-        "Salicylic Acid": {"benefits":["Acne control"],"level":0.5,"range":"Regulatory and product-category specific; do not use default as legal limit","phase":"Solvent system / supplier-defined","function":"Beta-hydroxy acid exfoliant","ph":(3.0,4.5),"solubility":"Poorly water soluble; needs validated solvent/pH design","why":"A recognised exfoliating ingredient for some blemish-prone/rinse-off or leave-on concepts, but requires careful product-category review.","notes":"HIGH CAUTION: check current Indian BIS/Cosmetics Rules and target-market limits, product type, warnings and claims. Solubility and pH are critical; do not add directly to a water gel. Confirm the exact permitted use with a regulatory specialist."},
-        "Bisabolol": {"benefits":["Soothing"],"level":0.2,"range":"0.1–0.5%","phase":"Oil / supplier-defined","function":"Soothing skin-conditioning ingredient","ph":None,"solubility":"Oil soluble","why":"An oil-soluble soothing ingredient for creams and emulsions.","notes":"Needs a compatible oil phase or solubilisation system; verify natural/synthetic grade, purity and supplier guidance."},
-    }
+
 
     c1, c2 = st.columns(2)
     product_type = c1.selectbox("1. Product type", list(PRODUCT_BASES.keys()), key="builder_product")
@@ -195,6 +307,7 @@ if page == "Formulation Studio":
     benefits = st.multiselect("3. Desired benefits", ["Anti-ageing","Brightening","Hydration","Acne control","Barrier repair","Soothing"], default=["Hydration"])
     candidate_actives = [name for name, rule in ACTIVE_RULES.items() if any(b in rule["benefits"] for b in benefits)]
     st.markdown("#### Ingredient recommendations for your selected benefits")
+    st.caption("Recommendations are ranked by benefit match and limited pH/phase heuristics. Always verify exact raw-material supplier data.")
     if not benefits:
         st.info("Choose one or more benefits to see ingredient recommendations.")
     else:
@@ -287,11 +400,11 @@ if page == "Formulation Studio":
         if level == "HIGH": st.warning(f"**{title}** {action}")
         else: st.info(f"**{title}** {action}")
     out = formula.copy()
-    st.download_button("Download revised formula CSV", out.to_csv(index=False).encode("utf-8"), "formulab_india_revised_formula.csv", "text/csv")
-    report = ["FORMULAB INDIA — RULE-BASED FORMULATION DRAFT", f"Date: {date.today().isoformat()}", f"Product type: {product_type}", f"Target pH: {target_ph:.1f}", f"Batch size: {batch_g:.2f} g", f"Benefits: {', '.join(benefits) or 'None selected'}", f"Selected actives: {', '.join(chosen_actives) or 'None'}", "", "BENEFIT-LED RECOMMENDATIONS", "\n".join([f"{n}: {ACTIVE_RULES[n]['why']} Suggested screening level: {ACTIVE_RULES[n]['range']}." for n in candidate_actives]), "", "FORMULA", out.to_string(index=False), "", "RULE-BASED FINDINGS"]
+    st.download_button("Download revised formula CSV", out.to_csv(index=False).encode("utf-8"), "formuveda_india_revised_formula.csv", "text/csv")
+    report = ["FORMUVEDA INDIA — RULE-BASED FORMULATION DRAFT", f"Date: {date.today().isoformat()}", f"Product type: {product_type}", f"Target pH: {target_ph:.1f}", f"Batch size: {batch_g:.2f} g", f"Benefits: {', '.join(benefits) or 'None selected'}", f"Selected actives: {', '.join(chosen_actives) or 'None'}", "", "BENEFIT-LED RECOMMENDATIONS", "\n".join([f"{n}: {ACTIVE_RULES[n]['why']} Suggested screening level: {ACTIVE_RULES[n]['range']}." for n in candidate_actives]), "", "FORMULA", out.to_string(index=False), "", "RULE-BASED FINDINGS"]
     report.extend([f"[{level}] {title} {action}" for level,title,action in findings])
     report += ["", "LIMITATION: Preliminary rule-based decision support only. Not experimentally validated, not a safety assessment, not regulatory approval, and not manufacturing instructions."]
-    st.download_button("Download formulation screening report", "\n".join(report), "formulab_india_formulation_report.txt", "text/plain")
+    st.download_button("Download formulation screening report", "\n".join(report), "formuveda_india_formulation_report.txt", "text/plain")
 
 elif page == "Formula Auditor":
     st.subheader("Formula Auditor")
@@ -324,7 +437,7 @@ elif page == "Ingredient Library":
     if search:
         filtered = filtered[filtered.astype(str).apply(lambda col: col.str.contains(search, case=False, na=False)).any(axis=1)]
     st.dataframe(filtered, use_container_width=True, hide_index=True)
-    st.download_button("Download starter ingredient library", INGREDIENTS.to_csv(index=False).encode("utf-8"), "formulab_india_ingredient_library.csv", "text/csv")
+    st.download_button("Download starter ingredient library", INGREDIENTS.to_csv(index=False).encode("utf-8"), "formuveda_india_ingredient_library.csv", "text/csv")
     st.warning("Expand this database only with verified INCI/chemical identity, supplier documents, authoritative standards and properly licensed data. Do not treat this starter list as exhaustive.")
 
 elif page == "Perfume Studio":
@@ -350,7 +463,7 @@ elif page == "Perfume Studio":
     st.dataframe(pfout,use_container_width=True,hide_index=True)
     if abs(total-100)>0.01: st.warning("Composition must total 100% for mass calculations.")
     st.warning("Before any real-world use, verify each material identity, purity, SDS, allergen declaration, oxidation/stability information and current IFRA conformity for the exact product category. India-specific labelling and applicable legal requirements must also be reviewed.")
-    st.download_button("Download perfume plan CSV",pfout.to_csv(index=False).encode("utf-8"),"formulab_india_perfume_plan.csv","text/csv")
+    st.download_button("Download perfume plan CSV",pfout.to_csv(index=False).encode("utf-8"),"formuveda_india_perfume_plan.csv","text/csv")
 
 elif page == "India Regulatory Desk":
     st.subheader("India Regulatory Desk")
@@ -398,4 +511,4 @@ elif page == "About & Limitations":
     st.markdown("**Suggested next technical upgrade:** replace the heuristic rules with a versioned rule engine backed by verified ingredient records, source citations, confidence levels and product-category-specific constraints.")
 
 st.divider()
-st.caption("FormuLab India • In-silico decision support • Prototype v0.3 • Not for direct manufacturing or consumer use")
+st.caption("FormuVeda India v2.0 • Ingredient Intelligence Engine • Rule-based decision support • Not for direct manufacturing or consumer use")
