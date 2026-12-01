@@ -88,7 +88,7 @@ def make_audit(df, product_type, batch_g, target_ph):
     return findings
 
 st.markdown('<div class="hero"><h1>🧪 FormuLab India</h1><p>In-silico formulation design and scientific screening for Indian beauty innovators</p></div>', unsafe_allow_html=True)
-st.caption("Prototype v0.1 • India-focused • Evidence-aware • No laboratory claims")
+st.caption("Prototype v0.2 • Base-first formulation builder • Rule-based screening")
 
 with st.sidebar:
     st.header("Workspace")
@@ -97,54 +97,165 @@ with st.sidebar:
     st.caption("Prototype notice")
     st.caption("Decision-support only. Not a safety assessor, regulatory approval, laboratory test or manufacturing instruction.")
 
+
 if page == "Formulation Studio":
     st.subheader("Formulation Studio")
-    st.write("Create a draft formula, calculate batch weights and run a transparent rule-based screen.")
-    c1, c2, c3 = st.columns(3)
-    product_type = c1.selectbox("Product type", ["Leave-on skincare", "Rinse-off skincare", "Haircare", "Body care", "Perfume"])
-    batch_g = c2.number_input("Target batch size (g)", min_value=1.0, value=100.0, step=10.0)
-    target_ph = c3.number_input("Target pH (optional)", min_value=0.0, max_value=14.0, value=5.5, step=0.1)
-    st.caption("Enter percentages as supplied/raw-material percentages. For blends or solutions, document active content separately.")
-    if "formula" not in st.session_state:
-        st.session_state.formula = pd.DataFrame([
-            {"Ingredient":"Aqua / Water","Percent":75.0,"Phase":"Water"},
-            {"Ingredient":"Glycerin","Percent":4.0,"Phase":"Water"},
-            {"Ingredient":"Caprylic/Capric Triglyceride","Percent":10.0,"Phase":"Oil"},
-            {"Ingredient":"Glyceryl Stearate Citrate","Percent":5.0,"Phase":"Oil"},
-            {"Ingredient":"Cetearyl Alcohol","Percent":3.0,"Phase":"Oil"},
-            {"Ingredient":"Phenoxyethanol","Percent":1.0,"Phase":"Cool-down"},
-            {"Ingredient":"Panthenol","Percent":1.0,"Phase":"Cool-down"},
-            {"Ingredient":"Tocopherol","Percent":0.5,"Phase":"Oil"},
-            {"Ingredient":"Citric Acid","Percent":0.5,"Phase":"As required"},
-        ])
-    edited = st.data_editor(st.session_state.formula, num_rows="dynamic", use_container_width=True,
-        column_config={"Ingredient":st.column_config.TextColumn("Ingredient"),"Percent":st.column_config.NumberColumn("Percent",min_value=0,max_value=100,step=0.1,format="%.2f"),"Phase":st.column_config.SelectboxColumn("Phase",options=["Water","Oil","Interface","Cool-down","As required","Perfume concentrate","Solvent"])},
-        key="formula_editor")
-    st.session_state.formula = edited
-    total = pd.to_numeric(edited["Percent"], errors="coerce").fillna(0).sum()
-    m1,m2,m3 = st.columns(3)
-    m1.metric("Formula total", f"{total:.2f}%")
-    m2.metric("Target batch", f"{batch_g:.1f} g")
-    m3.metric("Total mass represented", f"{batch_g*total/100:.2f} g")
-    if abs(total-100) <= 0.01:
-        st.success("Mass balance: 100%")
+    st.write("Build a starting base first, then add benefit-led actives. Water is recalculated q.s. to 100%.")
+    PRODUCT_BASES = {
+        "Cream": {
+            "ph": 5.5, "range": (4.5, 6.5),
+            "ingredients": [
+                ("Aqua / Water", 74.0, "Water", "Solvent / continuous phase"),
+                ("Glycerin", 4.0, "Water", "Humectant"),
+                ("Xanthan Gum", 0.2, "Water", "Rheology modifier"),
+                ("Caprylic/Capric Triglyceride", 8.0, "Oil", "Emollient"),
+                ("Squalane", 3.0, "Oil", "Emollient"),
+                ("Glyceryl Stearate Citrate", 4.0, "Oil / interface", "Primary emulsifier"),
+                ("Cetearyl Alcohol", 3.0, "Oil", "Co-structurant"),
+                ("Phenoxyethanol", 0.8, "Cool-down", "Preservative component"),
+                ("Ethylhexylglycerin", 0.3, "Cool-down", "Preservative booster"),
+                ("Tocopherol", 0.2, "Oil", "Antioxidant"),
+                ("Citric Acid", 0.5, "As required", "pH adjuster allowance; actual q.s. by measurement"),
+            ],
+        },
+        "Lotion": {
+            "ph": 5.5, "range": (4.5, 6.5),
+            "ingredients": [
+                ("Aqua / Water", 81.0, "Water", "Solvent / continuous phase"),
+                ("Glycerin", 4.0, "Water", "Humectant"),
+                ("Xanthan Gum", 0.15, "Water", "Rheology modifier"),
+                ("Caprylic/Capric Triglyceride", 5.0, "Oil", "Emollient"),
+                ("Squalane", 2.0, "Oil", "Emollient"),
+                ("Glyceryl Stearate Citrate", 3.0, "Oil / interface", "Emulsifier"),
+                ("Cetearyl Alcohol", 2.0, "Oil", "Co-structurant"),
+                ("Phenoxyethanol", 0.8, "Cool-down", "Preservative component"),
+                ("Ethylhexylglycerin", 0.3, "Cool-down", "Preservative booster"),
+                ("Tocopherol", 0.2, "Oil", "Antioxidant"),
+                ("Citric Acid", 0.55, "As required", "pH adjuster allowance"),
+            ],
+        },
+        "Gel": {
+            "ph": 5.5, "range": (4.5, 6.5),
+            "ingredients": [
+                ("Aqua / Water", 89.0, "Water", "Solvent / continuous phase"),
+                ("Glycerin", 4.0, "Water", "Humectant"),
+                ("Propanediol", 3.0, "Water", "Humectant / solvent"),
+                ("Carbomer", 0.5, "Water", "Gelling polymer; requires suitable neutralisation"),
+                ("Phenoxyethanol", 0.8, "Cool-down", "Preservative component"),
+                ("Ethylhexylglycerin", 0.3, "Cool-down", "Preservative booster"),
+                ("Sodium Hydroxide", 0.4, "As required", "Neutralisation allowance; adjust only by measured pH"),
+                ("Citric Acid", 0.0, "As required", "Optional pH adjustment; not a fixed dose"),
+            ],
+        },
+        "Serum": {
+            "ph": 5.5, "range": (4.5, 6.5),
+            "ingredients": [
+                ("Aqua / Water", 88.0, "Water", "Solvent / continuous phase"),
+                ("Glycerin", 3.0, "Water", "Humectant"),
+                ("Propanediol", 4.0, "Water", "Humectant / solvent"),
+                ("Sodium Hyaluronate", 0.15, "Cool-down", "Film-forming humectant"),
+                ("Xanthan Gum", 0.15, "Water", "Rheology modifier"),
+                ("Phenoxyethanol", 0.8, "Cool-down", "Preservative component"),
+                ("Ethylhexylglycerin", 0.3, "Cool-down", "Preservative booster"),
+                ("Citric Acid", 0.6, "As required", "pH adjuster allowance"),
+            ],
+        },
+    }
+    ACTIVE_RULES = {
+        "Niacinamide": {"benefits":["Brightening","Barrier repair","Anti-ageing"],"level":2.0,"phase":"Water","function":"Skin-conditioning / tone-evening active","ph":(5.0,7.0),"solubility":"Water soluble","notes":"Dissolve in water phase or add in cool-down per supplier guidance; avoid assuming performance from concentration alone."},
+        "Panthenol": {"benefits":["Hydration","Barrier repair","Soothing"],"level":1.0,"phase":"Cool-down","function":"Humectant / skin-conditioning active","ph":(4.0,7.0),"solubility":"Water soluble","notes":"Confirm grade, solution strength and supplier processing limits."},
+        "Sodium Hyaluronate": {"benefits":["Hydration","Anti-ageing","Soothing"],"level":0.1,"phase":"Cool-down","function":"Film-forming humectant","ph":(4.0,7.0),"solubility":"Water dispersible","notes":"Pre-disperse/hydrate according to molecular weight and supplier instructions; avoid dumping powder into finished gel."},
+        "Propanediol": {"benefits":["Hydration","Acne control"],"level":2.0,"phase":"Water","function":"Humectant / solvent","ph":(3.0,8.0),"solubility":"Water soluble","notes":"Functional solvent/humectant, not a proven acne treatment."},
+        "Tocopherol": {"benefits":["Anti-ageing","Barrier repair"],"level":0.2,"phase":"Oil","function":"Oil-phase antioxidant","ph":None,"solubility":"Oil soluble","notes":"Oil-phase antioxidant; does not replace a preservative."},
+        "Squalane": {"benefits":["Hydration","Barrier repair","Soothing"],"level":2.0,"phase":"Oil","function":"Emollient","ph":None,"solubility":"Oil soluble","notes":"Oil-phase emollient; requires a suitable emulsion system in water-based products."},
+        "Glycerin": {"benefits":["Hydration","Barrier repair"],"level":2.0,"phase":"Water","function":"Humectant","ph":(3.0,8.0),"solubility":"Water soluble","notes":"Check tack and sensory impact at total formula level."},
+        "Citric Acid": {"benefits":["Acne control"],"level":0.1,"phase":"As required","function":"pH adjuster (not an acne active)","ph":None,"solubility":"Water soluble","notes":"Only use dilute solution to adjust measured pH; the listed level is a starting allowance, not a fixed dose."},
+    }
+    c1, c2 = st.columns(2)
+    product_type = c1.selectbox("1. Product type", list(PRODUCT_BASES.keys()), key="builder_product")
+    batch_g = c2.number_input("Batch size (g)", min_value=1.0, value=100.0, step=10.0, key="builder_batch")
+    base = PRODUCT_BASES[product_type]
+    target_ph = st.number_input("2. Target pH", min_value=0.0, max_value=14.0, value=float(base["ph"]), step=0.1, key="builder_ph")
+    st.caption(f"Suggested starting pH window for this template: {base['range'][0]:.1f}–{base['range'][1]:.1f}. This is a formulation-screening range, not a universal product specification.")
+    benefits = st.multiselect("3. Desired benefits", ["Anti-ageing","Brightening","Hydration","Acne control","Barrier repair","Soothing"], default=["Hydration"])
+    candidate_actives = [name for name, rule in ACTIVE_RULES.items() if any(b in rule["benefits"] for b in benefits)]
+    chosen_actives = st.multiselect("4. Select active ingredients", candidate_actives, default=[])
+    st.caption("Suggested levels are provisional raw-material percentages for a prototype. Check exact grade, active content, supplier technical data, local requirements and product category before use.")
+    levels = {}
+    if chosen_actives:
+        cols = st.columns(min(3, len(chosen_actives)))
+        for i, name in enumerate(chosen_actives):
+            with cols[i % len(cols)]:
+                levels[name] = st.number_input(f"{name} (%)", min_value=0.0, max_value=20.0, value=float(ACTIVE_RULES[name]["level"]), step=0.1, key=f"active_{name}")
+    rows = [{"Ingredient":n,"Percent":v,"Phase":ph,"Function":fn} for n,v,ph,fn in base["ingredients"]]
+    for name in chosen_actives:
+        rule = ACTIVE_RULES[name]
+        existing = next((r for r in rows if r["Ingredient"].lower() == name.lower()), None)
+        if existing:
+            existing["Percent"] += levels[name]
+        else:
+            rows.append({"Ingredient":name,"Percent":levels[name],"Phase":rule["phase"],"Function":rule["function"]})
+    formula = pd.DataFrame(rows)
+    # Active additions displace water q.s.; preserve all other base components.
+    nonwater = formula[formula["Ingredient"].str.lower() != "aqua / water"]["Percent"].sum()
+    water_qs = max(0.0, 100.0 - float(nonwater))
+    formula.loc[formula["Ingredient"].str.lower() == "aqua / water", "Percent"] = water_qs
+    total = float(pd.to_numeric(formula["Percent"], errors="coerce").fillna(0).sum())
+    st.subheader("5–6. Revised formula")
+    st.metric("Formula total", f"{total:.2f}%")
+    if water_qs <= 0:
+        st.error("The selected active levels exceed the available formula space. Reduce active levels or revise the base.")
+    elif abs(total - 100.0) < 0.001:
+        st.success("Water phase recalculated q.s. to 100%.")
+    formula["Batch weight (g)"] = (formula["Percent"] * batch_g / 100).round(4)
+    st.dataframe(formula, use_container_width=True, hide_index=True)
+    st.caption("Water q.s. is recalculated automatically. pH adjusters and neutralisers are allowances only: actual quantities must be determined by measured lab pH, not assumed from this spreadsheet.")
+    findings = []
+    lo, hi = base["range"]
+    if not (lo <= target_ph <= hi):
+        findings.append(("HIGH", f"Target pH {target_ph:.1f} is outside the template's screening window ({lo:.1f}–{hi:.1f}).", "Review product purpose, ingredient stability, preservative performance and supplier guidance."))
     else:
-        st.warning(f"Mass balance is {total:.2f}%. Adjust to 100% before using the batch weights.")
-    out = edited.copy()
-    out["Batch mass (g)"] = (pd.to_numeric(out["Percent"],errors="coerce").fillna(0)*batch_g/100).round(4)
-    st.dataframe(out, use_container_width=True, hide_index=True)
-    findings = make_audit(edited, product_type, batch_g, target_ph)
-    st.subheader("Preliminary screening")
+        findings.append(("INFO", f"Target pH {target_ph:.1f} is within the template screening window.", "This is not a prediction or measurement of final pH; verify on a lab batch using a calibrated pH meter."))
+    for name in chosen_actives:
+        rule = ACTIVE_RULES[name]
+        if rule["ph"] and not (rule["ph"][0] <= target_ph <= rule["ph"][1]):
+            findings.append(("HIGH", f"{name}: target pH may be outside the ingredient's provisional screening window.", f"Rule window {rule['ph'][0]:.1f}–{rule['ph'][1]:.1f}; confirm exact supplier data and stability at final pH."))
+        findings.append(("INFO", f"{name} — {rule['solubility']}.", rule["notes"]))
+        if rule["phase"] == "Oil" and product_type in ("Gel", "Serum"):
+            findings.append(("HIGH", f"{name} is oil-soluble but the selected {product_type.lower()} base is water-based.", "A compatible solubiliser/emulsifier and validated process are not currently included in this base."))
+    if "Niacinamide" in chosen_actives and target_ph < 5.0:
+        findings.append(("HIGH", "Niacinamide selected below its provisional pH screening window.", "Review supplier stability data; avoid assuming compatibility with strongly acidic systems."))
+    if "Citric Acid" in chosen_actives and "Niacinamide" in chosen_actives:
+        findings.append(("HIGH", "Niacinamide and a pH-adjusting acid were selected together.", "This is not an automatic incompatibility, but final pH and stability must be confirmed; citric acid is not an acne-treatment active."))
+    names = set(formula["Ingredient"].str.lower())
+    water_present = "aqua / water" in names
+    preservative_present = "phenoxyethanol" in names or "preservative" in names
+    oil_names = {"squalane","caprylic/capric triglyceride","tocopherol"}
+    oil_present = bool(names & oil_names)
+    emulsifier_present = "glyceryl stearate citrate" in names
+    if water_present and not preservative_present:
+        findings.append(("HIGH", "Water-containing formula has no identified preservative system.", "Select a broad-spectrum system appropriate to the full formula and packaging; perform preservative efficacy/challenge testing."))
+    else:
+        findings.append(("INFO", "Preservative component is present in the template.", "Presence alone does not establish broad-spectrum protection, legal compliance or efficacy. Validate the complete system with PET/challenge testing."))
+    if water_present and oil_present and not emulsifier_present:
+        findings.append(("HIGH", "Oil-soluble material present without a listed emulsifier.", "Check solubilisation/emulsion architecture. Do not assume an oil-phase active will remain uniformly dispersed in a water gel/serum."))
+    if product_type in ("Gel","Serum") and oil_present:
+        findings.append(("HIGH", "Oil-soluble active/emollient selected in a water-based gel/serum.", "The current base has no dedicated oil-phase emulsifier/solubiliser; choose a compatible delivery system or remove the oil-soluble selection."))
+    if "carbomer" in names and target_ph < 5.5:
+        findings.append(("HIGH", "Carbomer gel viscosity may be sensitive to neutralisation and final pH.", "Confirm the exact polymer grade and neutralisation curve; measure viscosity and pH experimentally."))
+    if any(n in names for n in ("citric acid","sodium hydroxide")):
+        findings.append(("HIGH", "pH adjuster/neutraliser is an allowance, not a fixed validated dose.", "Add dilute solution incrementally and measure pH; account for the solution's water in the final mass balance."))
+    findings.append(("INFO", "Compatibility screen is rule-based and incomplete.", "No thermodynamic solubility prediction, interaction model, stability study, microbial assessment or experimental validation is performed."))
+    st.subheader("Scientific and formulation checks")
     for level, title, action in findings:
-        if level == "BLOCKER": st.error(f"**{title}** {action}")
-        elif level == "HIGH": st.warning(f"**{title}** {action}")
+        if level == "HIGH": st.warning(f"**{title}** {action}")
         else: st.info(f"**{title}** {action}")
-    csv = out.to_csv(index=False).encode("utf-8")
-    st.download_button("Download formula CSV", csv, "formulab_india_formula.csv", "text/csv")
-    report = ["FORMULAB INDIA — IN-SILICO FORMULATION SCREEN", f"Date: {date.today().isoformat()}", f"Product: {product_type}", f"Batch: {batch_g} g", f"Target pH entered: {target_ph}", f"Formula total: {total:.2f}%", "", "FORMULA", out.to_string(index=False), "", "SCREENING FINDINGS"]
-    for level,title,action in findings: report.append(f"[{level}] {title} {action}")
-    report += ["", "LIMITATION: This is an automated preliminary screen, not experimental validation, a safety assessment, regulatory approval, or manufacturing instruction."]
-    st.download_button("Download text screening report", "\n".join(report), "formulab_india_screen.txt", "text/plain")
+    out = formula.copy()
+    st.download_button("Download revised formula CSV", out.to_csv(index=False).encode("utf-8"), "formulab_india_revised_formula.csv", "text/csv")
+    report = ["FORMULAB INDIA — RULE-BASED FORMULATION DRAFT", f"Date: {date.today().isoformat()}", f"Product type: {product_type}", f"Target pH: {target_ph:.1f}", f"Batch size: {batch_g:.2f} g", f"Benefits: {', '.join(benefits) or 'None selected'}", f"Selected actives: {', '.join(chosen_actives) or 'None'}", "", "FORMULA", out.to_string(index=False), "", "RULE-BASED FINDINGS"]
+    report.extend([f"[{level}] {title} {action}" for level,title,action in findings])
+    report += ["", "LIMITATION: Preliminary rule-based decision support only. Not experimentally validated, not a safety assessment, not regulatory approval, and not manufacturing instructions."]
+    st.download_button("Download formulation screening report", "\n".join(report), "formulab_india_formulation_report.txt", "text/plain")
 
 elif page == "Formula Auditor":
     st.subheader("Formula Auditor")

@@ -2,8 +2,15 @@
 
 An India-focused prototype for cosmetic and perfume formulation planning. It is deliberately rule-based and transparent: no paid AI API, no laboratory integration, and no claim that a formula is safe, stable, effective or legally compliant.
 
+## Included (v0.2 update)
+- Select product type and target pH before building the base.
+- Select desired benefits and compatible candidate actives from the starter rule set.
+- Adjust suggested active percentages; water is reduced q.s. to maintain a 100% formula.
+- View ingredient functions, phases, batch weights and screening warnings.
+- Compatibility flags are preliminary rules only. They do not establish ingredient safety, stability, efficacy, preservation efficacy or regulatory compliance.
+
 ## Included
-- Formulation Studio: editable ingredients, percentages, batch mass calculations, simple heuristic flags, CSV and text report export.
+- Formulation Studio v0.2: base-first cream/gel/serum/lotion templates, benefit-led active selection, automatic water q.s. recalculation, batch weights, and rule-based pH/solubility/preservative/emulsion screening with CSV and text report export.
 - Formula Auditor: upload a CSV with `Ingredient` and `Percent` columns.
 - Ingredient Library: small starter catalogue with general notes.
 - Perfume Studio: accord composition worksheet and mass calculations.
