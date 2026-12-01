@@ -10,6 +10,7 @@ An India-focused prototype for cosmetic and perfume formulation planning. It is 
 - Compatibility flags are preliminary rules only. They do not establish ingredient safety, stability, efficacy, preservation efficacy or regulatory compliance.
 
 ## Included
+- Benefit-led ingredient recommender for anti-ageing, brightening, hydration, acne-prone/oil-control support, barrier repair and soothing, with reasons, formulation phase, solubility, provisional screening levels and ingredient-specific notes.
 - Formulation Studio v0.2: base-first cream/gel/serum/lotion templates, benefit-led active selection, automatic water q.s. recalculation, batch weights, and rule-based pH/solubility/preservative/emulsion screening with CSV and text report export.
 - Formula Auditor: upload a CSV with `Ingredient` and `Percent` columns.
 - Ingredient Library: small starter catalogue with general notes.
@@ -52,7 +53,7 @@ Official deployment guide: https://docs.streamlit.io/deploy/streamlit-community-
 - Free hosting quotas and terms can change. Check the provider's current plan.
 
 ## Scientific and regulatory limitations
-This MVP is an educational/research decision-support prototype. Its rule checks are intentionally conservative heuristics, not validated chemical compatibility, toxicology, stability, shelf-life or safety models. The starter ingredient list is not exhaustive and contains no legal maximum-use table.
+This MVP is an educational/research decision-support prototype. Its rule checks are intentionally conservative heuristics, not validated chemical compatibility, toxicology, stability, shelf-life or safety models. The starter ingredient list is not exhaustive and contains no legal maximum-use table. Benefit recommendations are educational starting points only; they do not establish efficacy, safety, compatibility or regulatory permission. Some materials are supplier blends and must be formulated from the exact supplier specification. Retinol and salicylic acid are specifically flagged for specialist and regulatory review.
 
 For India, check current Cosmetics Rules, 2020 and amendments, applicable BIS standards and schedules, state licensing requirements, and CDSCO guidance. Verify every ingredient and claim for the specific product category with a qualified Indian regulatory professional. Perfume materials need supplier documentation and current IFRA review for the exact intended product category.
 
