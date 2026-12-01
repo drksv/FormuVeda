@@ -115,7 +115,7 @@ st.caption("Version 2.0 • Ingredient Intelligence Engine • Explainable, rule
 
 with st.sidebar:
     st.header("Workspace")
-    page = st.radio("Go to", ["Ingredient Intelligence Engine", "Formulation Studio", "Formula Auditor", "Ingredient Library", "Perfume Studio", "India Regulatory Desk", "About & Limitations"])
+    page = st.radio("Go to", ["Ingredient Intelligence Engine", "Formulation Studio", "Formula Auditor", "Ingredient Library", "Fragrance Creation Lab", "India Regulatory Desk", "About & Limitations"])
     st.divider()
     st.caption("Scientific decision-support prototype")
     st.caption("Decision-support only. Not a safety assessor, regulatory approval, laboratory test or manufacturing instruction.")
@@ -440,30 +440,184 @@ elif page == "Ingredient Library":
     st.download_button("Download starter ingredient library", INGREDIENTS.to_csv(index=False).encode("utf-8"), "formuveda_india_ingredient_library.csv", "text/csv")
     st.warning("Expand this database only with verified INCI/chemical identity, supplier documents, authoritative standards and properly licensed data. Do not treat this starter list as exhaustive.")
 
-elif page == "Perfume Studio":
-    st.subheader("Perfume Studio — accord planner")
-    st.write("A simple in-silico composition worksheet. It does not predict the actual smell or certify IFRA compliance.")
-    batch = st.number_input("Concentrate planning mass (g)", min_value=1.0, value=10.0)
-    perfume_default = pd.DataFrame([
-        {"Material":"Linalool","Note family":"Floral","Role":"Heart","Percent":20.0},
-        {"Material":"Linalyl Acetate","Note family":"Floral / citrus","Role":"Heart","Percent":25.0},
-        {"Material":"Limonene","Note family":"Citrus","Role":"Top","Percent":10.0},
-        {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base / fixative character","Percent":20.0},
-        {"Material":"Vanillin","Note family":"Gourmand","Role":"Base","Percent":5.0},
-        {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Diluent","Percent":20.0},
-    ])
-    if "perfume_formula" not in st.session_state: st.session_state.perfume_formula = perfume_default
-    pf = st.data_editor(st.session_state.perfume_formula, num_rows="dynamic", use_container_width=True, key="perfume_editor",
-        column_config={"Role":st.column_config.SelectboxColumn(options=["Top","Heart","Base","Base / fixative character","Carrier","Modifier"])})
+elif page == "Fragrance Creation Lab":
+    st.subheader("Fragrance Creation Lab")
+    st.markdown("Explore fragrance directions, build a note pyramid, create a blend brief and export a working composition sheet.")
+    st.caption("Creative concept-planning only. The starter materials below are illustrative; this module does not predict odour, establish safe use levels, validate stability or certify IFRA / Indian regulatory compliance.")
+
+    # Curated starter accords are creative starting points, not validated perfume formulas.
+    ACCORDS = {
+        "Bright Citrus Floral": pd.DataFrame([
+            {"Material":"Limonene","Note family":"Citrus","Role":"Top","Percent":12.0},
+            {"Material":"Linalyl Acetate","Note family":"Fresh floral / citrus","Role":"Heart","Percent":18.0},
+            {"Material":"Linalool","Note family":"Floral / fresh","Role":"Heart","Percent":10.0},
+            {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base","Percent":5.0},
+            {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Carrier","Percent":55.0},
+        ]),
+        "Soft Floral Amber": pd.DataFrame([
+            {"Material":"Linalool","Note family":"Floral / fresh","Role":"Top","Percent":8.0},
+            {"Material":"Linalyl Acetate","Note family":"Floral","Role":"Heart","Percent":17.0},
+            {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base","Percent":15.0},
+            {"Material":"Vanillin","Note family":"Sweet / gourmand","Role":"Base","Percent":5.0},
+            {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Carrier","Percent":55.0},
+        ]),
+        "Warm Vanilla Comfort": pd.DataFrame([
+            {"Material":"Vanillin","Note family":"Sweet / gourmand","Role":"Base","Percent":8.0},
+            {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base","Percent":12.0},
+            {"Material":"Linalool","Note family":"Floral / fresh","Role":"Heart","Percent":8.0},
+            {"Material":"Linalyl Acetate","Note family":"Floral","Role":"Heart","Percent":7.0},
+            {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Carrier","Percent":65.0},
+        ]),
+        "Fresh Green Citrus": pd.DataFrame([
+            {"Material":"Limonene","Note family":"Citrus","Role":"Top","Percent":16.0},
+            {"Material":"Linalyl Acetate","Note family":"Fresh floral / citrus","Role":"Heart","Percent":14.0},
+            {"Material":"Linalool","Note family":"Floral / fresh","Role":"Heart","Percent":10.0},
+            {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base","Percent":5.0},
+            {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Carrier","Percent":55.0},
+        ]),
+        "Sweet Floral Veil": pd.DataFrame([
+            {"Material":"Linalyl Acetate","Note family":"Floral","Role":"Top","Percent":8.0},
+            {"Material":"Linalool","Note family":"Floral / fresh","Role":"Heart","Percent":12.0},
+            {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base","Percent":13.0},
+            {"Material":"Vanillin","Note family":"Sweet / gourmand","Role":"Base","Percent":7.0},
+            {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Carrier","Percent":60.0},
+        ]),
+    }
+    ACCORD_DESCRIPTIONS = {
+        "Bright Citrus Floral": "A sparkling, upbeat direction with a fresh opening and a soft floral centre.",
+        "Soft Floral Amber": "A rounded floral direction with a warmer, balsamic-sweet base impression.",
+        "Warm Vanilla Comfort": "A cosy, sweet direction designed as a gentle gourmand concept.",
+        "Fresh Green Citrus": "A crisp, bright direction suited to a clean and energetic fragrance brief.",
+        "Sweet Floral Veil": "A soft floral direction with a sweet base and a smoother overall character.",
+    }
+
+    def load_perfume_template():
+        chosen = st.session_state.get("perfume_template", "Build from scratch")
+        if chosen in ACCORDS:
+            st.session_state["perfume_formula"] = ACCORDS[chosen].copy()
+            st.session_state.pop("perfume_editor", None)
+
+    # Discovery experience: turns a few creative preferences into a suggested starting point.
+    st.markdown("### 1. Discover your fragrance direction")
+    q1, q2, q3 = st.columns(3)
+    with q1:
+        mood = st.selectbox("What mood should it evoke?", ["Fresh & energetic", "Elegant & soft", "Warm & comforting", "Sweet & playful"], key="perfume_mood")
+    with q2:
+        preferred_family = st.selectbox("Which direction attracts you?", ["Citrus / fresh", "Floral", "Warm / sweet", "Surprise me"], key="perfume_family")
+    with q3:
+        strength = st.select_slider("Desired impression", options=["Very light", "Light", "Balanced", "Expressive"], value="Balanced", key="perfume_strength")
+
+    if preferred_family == "Citrus / fresh" or mood == "Fresh & energetic":
+        suggested = "Bright Citrus Floral" if preferred_family != "Citrus / fresh" else "Fresh Green Citrus"
+    elif mood == "Warm & comforting" or preferred_family == "Warm / sweet":
+        suggested = "Warm Vanilla Comfort"
+    elif mood == "Sweet & playful":
+        suggested = "Sweet Floral Veil"
+    elif preferred_family == "Surprise me":
+        suggested = "Soft Floral Amber"
+    else:
+        suggested = "Soft Floral Amber"
+
+    st.success(f"Your suggested starting direction: **{suggested}** — {ACCORD_DESCRIPTIONS[suggested]}")
+    st.caption(f"Creative brief: {mood.lower()} · {preferred_family.lower()} · {strength.lower()} impression. These preferences guide the concept only; they do not calculate a safe concentration.")
+
+    st.markdown("### 2. Choose a creative starting point")
+    choices = ["Build from scratch"] + list(ACCORDS.keys())
+    if "perfume_template" not in st.session_state:
+        st.session_state["perfume_template"] = suggested
+        st.session_state["perfume_formula"] = ACCORDS[suggested].copy()
+    selected_template = st.selectbox("Accord inspiration", choices, key="perfume_template", on_change=load_perfume_template)
+    if selected_template in ACCORDS:
+        st.info(ACCORD_DESCRIPTIONS[selected_template])
+    else:
+        st.info("Start with your own materials and build a unique fragrance brief.")
+
+    st.markdown("### 3. Build your fragrance pyramid")
+    st.write("Edit the materials, note families, roles and planning percentages. Add or remove rows as needed.")
+    if "perfume_formula" not in st.session_state:
+        st.session_state.perfume_formula = pd.DataFrame([
+            {"Material":"Limonene","Note family":"Citrus","Role":"Top","Percent":10.0},
+            {"Material":"Linalool","Note family":"Floral / fresh","Role":"Heart","Percent":15.0},
+            {"Material":"Benzyl Salicylate","Note family":"Floral / balsamic","Role":"Base","Percent":10.0},
+            {"Material":"Perfumer's alcohol / carrier","Note family":"Carrier","Role":"Carrier","Percent":65.0},
+        ])
+    pf = st.data_editor(
+        st.session_state.perfume_formula,
+        num_rows="dynamic",
+        use_container_width=True,
+        key="perfume_editor",
+        column_config={
+            "Material": st.column_config.TextColumn("Material"),
+            "Note family": st.column_config.TextColumn("Note family"),
+            "Role": st.column_config.SelectboxColumn("Role", options=["Top","Heart","Base","Modifier","Carrier"]),
+            "Percent": st.column_config.NumberColumn("Planning %", min_value=0.0, max_value=100.0, step=0.5, format="%.2f%%"),
+        },
+    )
     st.session_state.perfume_formula = pf
-    total = pd.to_numeric(pf["Percent"],errors="coerce").fillna(0).sum()
-    st.metric("Composition total",f"{total:.2f}%")
+
+    # Guard against blank or non-numeric editor cells.
     pfout = pf.copy()
-    pfout["Mass (g)"] = (pd.to_numeric(pfout["Percent"],errors="coerce").fillna(0)*batch/100).round(4)
-    st.dataframe(pfout,use_container_width=True,hide_index=True)
-    if abs(total-100)>0.01: st.warning("Composition must total 100% for mass calculations.")
-    st.warning("Before any real-world use, verify each material identity, purity, SDS, allergen declaration, oxidation/stability information and current IFRA conformity for the exact product category. India-specific labelling and applicable legal requirements must also be reviewed.")
-    st.download_button("Download perfume plan CSV",pfout.to_csv(index=False).encode("utf-8"),"formuveda_india_perfume_plan.csv","text/csv")
+    pfout["Percent"] = pd.to_numeric(pfout["Percent"], errors="coerce").fillna(0.0)
+    total = float(pfout["Percent"].sum())
+    batch = st.number_input("Planning batch size (g)", min_value=1.0, max_value=10000.0, value=10.0, step=1.0, key="perfume_batch")
+    pfout["Planning mass (g)"] = (pfout["Percent"] * batch / 100.0).round(4)
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Composition total", f"{total:.2f}%")
+    m2.metric("Batch size", f"{batch:.2f} g")
+    m3.metric("Balance to 100%", f"{100-total:+.2f}%")
+    if abs(total - 100.0) <= 0.01:
+        st.success("The planning composition totals 100%. This is an arithmetic check only.")
+    else:
+        st.warning("The planning composition must total 100% before the mass breakdown is balanced. Adjust the percentages in the table.")
+
+    # Show the pyramid as a simple visual distribution of the user's own planning percentages.
+    role_order = ["Top", "Heart", "Base", "Modifier", "Carrier"]
+    role_totals = pfout.groupby("Role")["Percent"].sum().reindex(role_order, fill_value=0).reset_index()
+    role_totals.columns = ["Pyramid layer", "Planning %"]
+    visible_roles = role_totals[role_totals["Planning %"] > 0]
+    v1, v2 = st.columns([1.1, 1])
+    with v1:
+        st.markdown("#### Your scent pyramid")
+        if not visible_roles.empty:
+            st.bar_chart(visible_roles.set_index("Pyramid layer"), height=230)
+        else:
+            st.caption("Add percentages to see your pyramid.")
+    with v2:
+        st.markdown("#### Blend breakdown")
+        st.dataframe(pfout, use_container_width=True, hide_index=True)
+
+    st.markdown("### 4. Give your fragrance an identity")
+    name_col, story_col = st.columns([1, 2])
+    with name_col:
+        fragrance_name = st.text_input("Your fragrance name", value="Monsoon Reverie", max_chars=50, key="perfume_name")
+        fragrance_tagline = st.text_input("Short tagline", value="A little memory in every note", max_chars=90, key="perfume_tagline")
+    with story_col:
+        st.markdown("#### Fragrance concept card")
+        note_summary = ", ".join([str(x) for x in pfout.loc[pfout["Percent"] > 0, "Note family"].dropna().unique()]) or "Your chosen notes"
+        st.markdown(f"**{fragrance_name or 'Untitled fragrance'}**")
+        st.write(fragrance_tagline)
+        st.caption(f"{suggested} direction · {strength} impression · Note palette: {note_summary}")
+        st.write("A creative brief for your next fragrance experiment. Refine the accord, evaluate it with a qualified perfumer and document the sensory result after a physical blotter evaluation.")
+
+    st.markdown("### 5. Save and share your concept")
+    export = pfout.copy()
+    export.insert(0, "Fragrance name", fragrance_name)
+    export.insert(1, "Suggested direction", suggested)
+    export.insert(2, "Mood brief", mood)
+    export.insert(3, "Desired impression", strength)
+    export.insert(4, "Tagline", fragrance_tagline)
+    st.download_button("Download fragrance concept sheet (CSV)", export.to_csv(index=False).encode("utf-8"), "formuveda_fragrance_concept.csv", "text/csv")
+    st.download_button("Download fragrance pyramid (CSV)", role_totals.to_csv(index=False).encode("utf-8"), "formuveda_fragrance_pyramid.csv", "text/csv")
+
+    with st.expander("Professional review checklist and limitations"):
+        st.markdown("""
+- Confirm exact identity, purity, supplier, SDS and allergen documentation for every raw material.
+- Check current IFRA Standards and the applicable product category and use level for the complete fragrance composition.
+- Review applicable Indian Cosmetics Rules, BIS standards, labelling and claims for the intended product.
+- Assess oxidation, colour, odour drift, solubility, packaging compatibility and stability using suitable testing.
+- Do not use the sample accord percentages as a ready-to-manufacture or skin-safe formula. A 100% total only confirms arithmetic balance; it does not establish safe use.
+        """)
 
 elif page == "India Regulatory Desk":
     st.subheader("India Regulatory Desk")

@@ -8,7 +8,7 @@ An India-focused, rule-based cosmetic formulation decision-support prototype. Th
 - View an explainable ingredient shortlist with benefit match, rationale, screening level, phase, solubility and cautions.
 - Transparent heuristic ranking using encoded benefit mapping, provisional pH windows and broad phase/solubility rules.
 - Download the shortlist as CSV.
-- Retains the base-first Formulation Studio, formula auditor, ingredient library, perfume accord worksheet and India regulatory source desk.
+- Retains the base-first Formulation Studio, formula auditor, ingredient library and India regulatory source desk. The upgraded **Fragrance Creation Lab** adds a guided fragrance-discovery quiz, five editable accord inspirations, a Top/Heart/Base/Modifier/Carrier pyramid visual, batch-mass calculations, a named fragrance concept card and CSV exports.
 - Rebranded throughout as **FormuVeda India v2.0**.
 
 ## Run locally
@@ -26,6 +26,9 @@ streamlit run app.py
 ```
 
 Open the local URL printed by Streamlit (usually http://localhost:8501).
+
+## Fragrance Creation Lab limitations
+The accord inspirations are creative planning examples built from a small starter material list. They are not validated perfume formulas, do not predict the actual smell, and do not establish safe use levels. A 100% arithmetic total is not evidence of safety, stability, IFRA conformity or Indian regulatory compliance. Verify raw-material identity, purity, SDS, allergens, current IFRA requirements for the intended product category, applicable Indian rules, and conduct suitable stability and safety assessments with qualified professionals.
 
 ## Important scientific limitations
 This is a transparent rule-based educational/research prototype, not a validated formulation prediction system. Its ranking is a heuristic, not an efficacy score, safety score or experimentally established compatibility score. A candidate can appear as a better initial fit only because no caution is triggered by the limited rules currently encoded. Absence of a warning does not establish safety or compatibility.
