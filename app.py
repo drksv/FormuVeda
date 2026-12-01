@@ -3,7 +3,7 @@ import pandas as pd
 from io import BytesIO
 from datetime import date
 
-st.set_page_config(page_title="FormuLab India | In-silico", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="FormuVeda India | In-silico", page_icon="🧪", layout="wide")
 
 st.markdown("""
 <style>
