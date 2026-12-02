@@ -14,6 +14,101 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+
+
+def _hex_mix(base_hex, tint_hex, amount):
+    """Blend two fixed hex colours for an illustrative appearance preview."""
+    amount = max(0.0, min(0.65, float(amount)))
+    base = tuple(int(base_hex[i:i+2], 16) for i in (1, 3, 5))
+    tint = tuple(int(tint_hex[i:i+2], 16) for i in (1, 3, 5))
+    mixed = tuple(round(a * (1 - amount) + b * amount) for a, b in zip(base, tint))
+    return "#" + "".join(f"{v:02x}" for v in mixed)
+
+
+def infer_product_appearance(product_type, formula_df):
+    """Rule-of-thumb visual estimate; not a physical appearance/stability prediction."""
+    defaults = {
+        "Cream": ("#efe4d1", 0.96, "Rich, opaque cream"),
+        "Lotion": ("#f2eadb", 0.86, "Fluid, opaque emulsion"),
+        "Gel": ("#d9eef0", 0.48, "Translucent gel"),
+        "Serum": ("#e5efeb", 0.34, "Light, translucent serum"),
+    }
+    base_colour, opacity, texture = defaults.get(product_type, defaults["Serum"])
+    colour_rules = {
+        "licorice extract (supplier-defined)": ("#b97832", 0.35),
+        "retinol (raw material)": ("#d9a52c", 0.38),
+        "tocopherol": ("#d9b33f", 0.20),
+        "3-o-ethyl ascorbic acid": ("#e5d27b", 0.16),
+        "oat extract (supplier-defined)": ("#c9ad83", 0.22),
+        "bisabolol": ("#d9c36b", 0.12),
+    }
+    active_colour = base_colour
+    colour_contributors = []
+    oil_like = []
+    for _, row in formula_df.iterrows():
+        name = str(row.get("Ingredient", ""))
+        pct = float(row.get("Percent", 0) or 0)
+        key = name.lower()
+        if key in colour_rules and pct > 0:
+            tint, factor = colour_rules[key]
+            active_colour = _hex_mix(active_colour, tint, min(0.45, pct * factor))
+            colour_contributors.append(name)
+        phase = str(row.get("Phase", "")).lower()
+        if pct > 0 and ("oil" in phase or "oil soluble" in str(row.get("Function", "")).lower()):
+            oil_like.append(name)
+    cautions = []
+    if product_type in ("Gel", "Serum") and oil_like:
+        cautions.append("Oil-phase additions are present in a water-based format. The real batch may turn hazy or separate unless a suitable delivery system is designed and tested.")
+    if not colour_contributors:
+        colour_description = "Base-like colour; selected additions have no strong colour cue in this simple model"
+    else:
+        colour_description = "Subtle colour influence from: " + ", ".join(colour_contributors)
+    return active_colour, opacity, texture, colour_description, cautions
+
+
+def product_preview_svg(product_type, fill_colour, opacity):
+    """Create a lightweight inline SVG mock-up that updates with the formula."""
+    if product_type == "Cream":
+        hardware = (
+            f'<rect x="102" y="82" width="156" height="24" rx="7" fill="#d9dce0" stroke="#aeb5bd"/>'
+            f'<rect x="110" y="103" width="140" height="103" rx="18" fill="#ffffff" fill-opacity=".72" stroke="#aeb5bd" stroke-width="2"/>'
+            f'<rect x="116" y="139" width="128" height="61" rx="10" fill="{fill_colour}" fill-opacity="{opacity}"/>'
+            f'<path d="M116 149 Q180 137 244 149" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width="4"/>'
+            f'<rect x="135" y="157" width="90" height="27" rx="4" fill="#ffffff" fill-opacity=".78"/>'
+            f'<text x="180" y="169" text-anchor="middle" font-size="9" fill="#52616b">FORMUVEDA</text>'
+            f'<text x="180" y="179" text-anchor="middle" font-size="8" fill="#52616b">CREAM</text>'
+        )
+    elif product_type == "Serum":
+        hardware = (
+            '<rect x="164" y="22" width="32" height="55" rx="7" fill="#303943"/>'
+            '<rect x="170" y="8" width="20" height="19" rx="5" fill="#303943"/>'
+            '<rect x="151" y="74" width="58" height="17" rx="5" fill="#d5d9dd" stroke="#aeb5bd"/>'
+            '<path d="M133 91 Q133 83 145 83 H215 Q227 83 227 95 L238 196 Q239 211 223 211 H137 Q121 211 122 196 Z" fill="#ffffff" fill-opacity=".72" stroke="#aeb5bd" stroke-width="2"/>'
+            f'<path d="M130 151 H230 L236 196 Q237 205 224 205 H136 Q123 205 124 196 Z" fill="{fill_colour}" fill-opacity="{opacity}"/>'
+            '<rect x="142" y="151" width="76" height="31" rx="4" fill="#ffffff" fill-opacity=".82"/>'
+            '<text x="180" y="164" text-anchor="middle" font-size="9" fill="#52616b">FORMUVEDA</text>'
+            '<text x="180" y="175" text-anchor="middle" font-size="8" fill="#52616b">SERUM</text>'
+        )
+    else:
+        hardware = (
+            '<path d="M169 28 H191 V52 H169 Z" fill="#303943"/>'
+            '<path d="M180 28 V16 H230 Q237 16 237 23 V28 H191" fill="none" stroke="#303943" stroke-width="8" stroke-linecap="round"/>'
+            '<rect x="160" y="49" width="40" height="22" rx="5" fill="#d5d9dd" stroke="#aeb5bd"/>'
+            '<path d="M145 69 Q145 62 155 62 H205 Q215 62 215 72 L228 202 Q229 214 216 214 H144 Q131 214 132 202 Z" fill="#ffffff" fill-opacity=".72" stroke="#aeb5bd" stroke-width="2"/>'
+            f'<path d="M139 143 H221 L227 201 Q228 208 216 208 H144 Q132 208 133 201 Z" fill="{fill_colour}" fill-opacity="{opacity}"/>'
+            '<rect x="145" y="151" width="70" height="31" rx="4" fill="#ffffff" fill-opacity=".82"/>'
+            '<text x="180" y="164" text-anchor="middle" font-size="9" fill="#52616b">FORMUVEDA</text>'
+            f'<text x="180" y="175" text-anchor="middle" font-size="8" fill="#52616b">{product_type.upper()}</text>'
+        )
+    return (
+        '<svg viewBox="0 0 360 250" role="img" aria-label="Illustrative product preview" xmlns="http://www.w3.org/2000/svg">'
+        '<ellipse cx="180" cy="222" rx="82" ry="9" fill="#64748b" opacity=".16"/>'
+        + hardware +
+        '<path d="M132 95 Q138 88 143 89" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".8"/>'
+        '<text x="180" y="241" text-anchor="middle" font-size="10" fill="#64748b">ILLUSTRATIVE FORMULA PREVIEW</text></svg>'
+    )
+
+
 INGREDIENTS = pd.DataFrame([
     ["Aqua / Water","Solvent","Water phase","Water soluble","Humectant/solvent carrier","Cosmetic ingredient identity; quality specification needed","General"],
     ["Glycerin","Humectant","Water phase","Water soluble","Humectant","Hygroscopic polyol; assess tack and viscosity at chosen level","General"],
@@ -111,7 +206,7 @@ ACTIVE_RULES = {
 }
 
 st.markdown('<div class="hero"><h1>🧪 FormuVeda India</h1><p>Ingredient intelligence, explainable recommendations and in-silico formulation design for Indian beauty innovators</p></div>', unsafe_allow_html=True)
-st.caption("Version 2.0 • Ingredient Intelligence Engine • Explainable, rule-based formulation decision support")
+st.caption("Version 2.1 • Ingredient Intelligence Engine • Live formulation appearance preview")
 
 with st.sidebar:
     st.header("Workspace")
@@ -351,6 +446,26 @@ elif page == "Formulation Studio":
     elif abs(total - 100.0) < 0.001:
         st.success("Water phase recalculated q.s. to 100%.")
     formula["Batch weight (g)"] = (formula["Percent"] * batch_g / 100).round(4)
+
+    # Live visual mock-up updates whenever product type, selected actives or levels change.
+    preview_colour, preview_opacity, preview_texture, colour_note, appearance_cautions = infer_product_appearance(product_type, formula)
+    preview_left, preview_right = st.columns([1, 1.15], gap="large")
+    with preview_left:
+        st.markdown("### Live product appearance")
+        st.markdown(
+            f'<div style="background:linear-gradient(145deg,#f8fafc,#eef2f7);border:1px solid #e2e8f0;border-radius:18px;padding:12px;text-align:center">{product_preview_svg(product_type, preview_colour, preview_opacity)}</div>',
+            unsafe_allow_html=True,
+        )
+    with preview_right:
+        st.markdown("### What the preview suggests")
+        st.markdown(f"**Format:** {product_type}  ")
+        st.markdown(f"**Indicative texture:** {preview_texture}  ")
+        st.markdown(f"**Colour cue:** {colour_note}")
+        st.markdown(f'<div style="display:flex;align-items:center;gap:10px;margin:10px 0"><div style="width:34px;height:34px;border-radius:9px;border:1px solid #cbd5e1;background:{preview_colour}"></div><span style="font-size:0.9rem;color:#475569">Illustrative colour swatch</span></div>', unsafe_allow_html=True)
+        for caution in appearance_cautions:
+            st.warning(caution)
+        st.caption("This is a design visualisation, not a photograph or AI prediction of the finished batch. Actual colour, clarity, viscosity, texture and phase behaviour depend on raw-material grade, processing, pH, packaging and stability testing.")
+
     st.dataframe(formula, use_container_width=True, hide_index=True)
     st.caption("Water q.s. is recalculated automatically. pH adjusters and neutralisers are allowances only: actual quantities must be determined by measured lab pH, not assumed from this spreadsheet.")
     findings = []

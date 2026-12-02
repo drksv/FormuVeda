@@ -1,15 +1,20 @@
-# FormuVeda India v2.0 — Ingredient Intelligence Engine
+# FormuVeda India v2.1 — Ingredient Intelligence Engine
 
 An India-focused, rule-based cosmetic formulation decision-support prototype. The central workflow starts from a desired cosmetic benefit, recommends candidate ingredients, explains the rationale and flags preliminary pH/phase/solubility concerns. A separate Formulation Studio converts selected ingredients into a draft formula and batch sheet.
 
-## What's new in v2.0
+## What's new in v2.1
+- **Live Formulation Studio appearance preview:** adding/removing actives or changing their percentages updates an illustrative product-container visual for cream, lotion, gel or serum.
+- Shows a heuristic colour swatch, indicative texture and a caution when oil-phase additions are placed into water-based gel/serum templates.
+- The preview is explicitly illustrative; it does not predict actual colour, clarity, viscosity, emulsion stability or finished-batch appearance.
+
+## Retained v2.0 features
 - **Ingredient Intelligence Engine is the first/default workspace.**
 - Select product format, target pH, desired benefits and recommendation emphasis.
 - View an explainable ingredient shortlist with benefit match, rationale, screening level, phase, solubility and cautions.
 - Transparent heuristic ranking using encoded benefit mapping, provisional pH windows and broad phase/solubility rules.
 - Download the shortlist as CSV.
 - Retains the base-first Formulation Studio, formula auditor, ingredient library and India regulatory source desk. The upgraded **Fragrance Creation Lab** adds a guided fragrance-discovery quiz, five editable accord inspirations, a Top/Heart/Base/Modifier/Carrier pyramid visual, batch-mass calculations, a named fragrance concept card and CSV exports.
-- Rebranded throughout as **FormuVeda India v2.0**.
+- Retains the **FormuVeda India** identity and the Ingredient Intelligence Engine as the default workspace.
 
 ## Run locally
 Requires Python 3.10+.
